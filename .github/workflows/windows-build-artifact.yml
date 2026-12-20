@@ -116,6 +116,37 @@ jobs:
           Set-Location -LiteralPath $buildFolder
           ctest --output-on-failure --no-tests=error --timeout 300 -R CfApiShellExtensionsIPC
 
+      - name: Build installer package
+        id: package
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          function craft() {
+              python "${{ env.CRAFT_MASTER_LOCATION }}\CraftMaster.py" --config "${{ env.CRAFT_MASTER_CONFIG }}" --target ${{ env.CRAFT_TARGET }} -c $args
+              if($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+          }
+
+          craft dev-utils/nsis
+          craft --package --src-dir ${{ github.workspace }} nextcloud-client
+
+      - name: Collect installer
+        if: always()
+        shell: pwsh
+        run: |
+          $target = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}"
+          New-Item -ItemType Directory -Force -Path "${{ github.workspace }}\installer-out" | Out-Null
+          Get-ChildItem -Path "$target\tmp", "$target\build", "$target\packages" -Recurse -Include *.exe,*.7z,*.zip,*.msi -ErrorAction SilentlyContinue |
+              Where-Object { $_.Length -gt 20MB -and $_.FullName -notmatch '\\work\\' } |
+              ForEach-Object { Write-Host $_.FullName; Copy-Item -LiteralPath $_.FullName -Destination "${{ github.workspace }}\installer-out" }
+
+      - name: Upload installer
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextcloud-client-installer
+          path: ${{ github.workspace }}\installer-out\*
+          if-no-files-found: warn
+
       - name: Show build output layout
         if: always()
         shell: pwsh
