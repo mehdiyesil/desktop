@@ -7,16 +7,27 @@
 #include "config.h"
 #include <QByteArray>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 
 namespace VfsShellExtensions {
 QString serverNameForApplicationName(const QString &applicationName);
 QString serverNameForApplicationNameDefault();
 
+/**
+ * @brief Extracts the tag names from the raw value of the "system-tags" WebDAV property as delivered by LsColJob.
+ *
+ * LsColJob flattens nested property elements into markup without attributes, e.g.
+ * "<system-tag>Invoice</system-tag><system-tag>Paid</system-tag>".
+ * Empty names and duplicates are dropped and the result is sorted case-insensitively.
+ */
+QStringList tagsFromSystemTagsProperty(const QString &systemTagsProperty);
+
 namespace Protocol {
     static constexpr auto CustomStateProviderRequestKey = "customStateProviderRequest";
     static constexpr auto CustomStateDataKey = "customStateData";
     static constexpr auto CustomStateStatesKey = "states";
+    static constexpr auto CustomStateTagsKey = "tags";
     static constexpr auto FilePathKey = "filePath";
     static constexpr auto ThumbnailProviderRequestKey = "thumbnailProviderRequest";
     static constexpr auto ThumbnailProviderRequestFileSizeKey = "fileSize";

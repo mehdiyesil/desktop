@@ -37,6 +37,7 @@ static constexpr auto shellExtensionServerOverrideIntervalMs = 1000LL * 2LL;
 }
 
 using namespace OCC;
+using namespace Qt::StringLiterals;
 
 class TestCfApiShellExtensionsIPC : public QObject
 {
@@ -386,6 +387,29 @@ private Q_SLOTS:
         }
         QEXPECT_FAIL("", "", Continue);
         QVERIFY(propfindRequestedSpy.count() == dummyFileStates.size());
+    }
+
+    void testTagsFromSystemTagsProperty_data()
+    {
+        QTest::addColumn<QString>("property");
+        QTest::addColumn<QStringList>("expectedTags");
+
+        QTest::newRow("empty property") << QString() << QStringList();
+        QTest::newRow("no tag elements") << u"just text"_s << QStringList();
+        QTest::newRow("single tag") << u"<system-tag>Invoice</system-tag>"_s << QStringList{u"Invoice"_s};
+        QTest::newRow("sorted case-insensitively") << u"<system-tag>beta</system-tag><system-tag>Alpha</system-tag>"_s << QStringList{u"Alpha"_s, u"beta"_s};
+        QTest::newRow("duplicates dropped") << u"<system-tag>Paid</system-tag><system-tag>Paid</system-tag>"_s << QStringList{u"Paid"_s};
+        QTest::newRow("blank names dropped") << u"<system-tag> </system-tag><system-tag>Paid</system-tag>"_s << QStringList{u"Paid"_s};
+        QTest::newRow("spaces and non-latin names") << u"<system-tag>\u0645\u0647\u0645</system-tag><system-tag>to do</system-tag>"_s << QStringList{u"to do"_s, u"\u0645\u0647\u0645"_s};
+        QTest::newRow("unterminated element ignored") << u"<system-tag>Broken"_s << QStringList();
+    }
+
+    void testTagsFromSystemTagsProperty()
+    {
+        QFETCH(QString, property);
+        QFETCH(QStringList, expectedTags);
+
+        QCOMPARE(VfsShellExtensions::tagsFromSystemTagsProperty(property), expectedTags);
     }
 
     void cleanupTestCase()

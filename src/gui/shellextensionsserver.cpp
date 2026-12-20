@@ -101,7 +101,7 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
         return;
     }
 
-    const auto composeMessageReplyFromRecord = [](const SyncJournalFileRecord &record) {
+    const auto composeMessageReplyFromRecord = [this, folderAlias = customStateRequestInfo.folderAlias](const SyncJournalFileRecord &record) {
         QVariantList states;
         if (record._lockstate._locked) {
             states.push_back(QString(CUSTOM_STATE_ICON_LOCKED_INDEX).toInt() - QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt());
@@ -110,7 +110,8 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
             states.push_back(QString(CUSTOM_STATE_ICON_SHARED_INDEX).toInt() - QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt());
         }
         return QVariantMap{{VfsShellExtensions::Protocol::CustomStateDataKey,
-            QVariantMap{{VfsShellExtensions::Protocol::CustomStateStatesKey, states}}}};
+            QVariantMap{{VfsShellExtensions::Protocol::CustomStateStatesKey, states},
+                        {VfsShellExtensions::Protocol::CustomStateTagsKey, fileTags(folderAlias, record.path())}}}};
     };
 
     if (QDateTime::currentMSecsSinceEpoch() - record._lastShareStateFetchedTimestamp < _isSharedInvalidationInterval) {
@@ -160,7 +161,7 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
     }));
 
     auto *const lsColJob = new LsColJob(folder->accountState()->account(), QDir::cleanPath(folder->remotePath() + lsColJobPath));
-    lsColJob->setProperties({QByteArrayLiteral("http://owncloud.org/ns:share-types"), QByteArrayLiteral("http://owncloud.org/ns:permissions"), QByteArrayLiteral("http://nextcloud.org/ns:is-mount-root")});
+    lsColJob->setProperties({QByteArrayLiteral("http://owncloud.org/ns:share-types"), QByteArrayLiteral("http://owncloud.org/ns:permissions"), QByteArrayLiteral("http://nextcloud.org/ns:is-mount-root"), QByteArrayLiteral("http://nextcloud.org/ns:system-tags")});
 
     const auto folderAlias = customStateRequestInfo.folderAlias;
 
@@ -182,6 +183,8 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
         if (!folder || !folder->journalDb()->getFileRecord(filePathAdjusted, &record) || !record.isValid()) {
             return;
         }
+
+        setFileTags(folderAlias, record.path(), VfsShellExtensions::tagsFromSystemTagsProperty(properties.value(QStringLiteral("system-tags"))));
 
         const auto isIncomingShare = properties.contains(QStringLiteral("permissions")) && RemotePermissions::fromServerString(properties.value(QStringLiteral("permissions"))).hasPermission(OCC::RemotePermissions::IsShared);
 
@@ -213,6 +216,21 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
 
     _runningLsColJobsForPaths.push_back(lsColJobPath);
     lsColJob->start();
+}
+
+void ShellExtensionsServer::setFileTags(const QString &folderAlias, const QString &filePathRelative, const QStringList &tags)
+{
+    const auto key = folderAlias + QLatin1Char('\n') + filePathRelative;
+    if (tags.isEmpty()) {
+        _fileTags.remove(key);
+        return;
+    }
+    _fileTags.insert(key, tags);
+}
+
+QStringList ShellExtensionsServer::fileTags(const QString &folderAlias, const QString &filePathRelative) const
+{
+    return _fileTags.value(folderAlias + QLatin1Char('\n') + filePathRelative);
 }
 
 void ShellExtensionsServer::processThumbnailRequest(QLocalSocket *socket, const ThumbnailRequestInfo &thumbnailRequestInfo)

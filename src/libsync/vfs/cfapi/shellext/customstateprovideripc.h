@@ -16,7 +16,11 @@ public:
     CustomStateProviderIpc() = default;
     ~CustomStateProviderIpc();
 
-    QVariantList fetchCustomStatesForFile(const QString &filePath);
+    /**
+     * @brief Fetches the custom state icon indexes of a file from the main application.
+     * @param tags if not null, receives the names of the file's tags from the same reply.
+     */
+    QVariantList fetchCustomStatesForFile(const QString &filePath, QStringList *tags = nullptr);
 
 private:
     bool connectSocketToServer(const QString &serverName);

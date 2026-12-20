@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <QHash>
 #include <QObject>
 #include <QLocalServer>
 #include <QMutex>
@@ -54,6 +55,9 @@ private:
     void processCustomStateRequest(QLocalSocket *socket, const CustomStateRequestInfo &customStateRequestInfo);
     void processThumbnailRequest(QLocalSocket *socket, const ThumbnailRequestInfo &thumbnailRequestInfo);
 
+    void setFileTags(const QString &folderAlias, const QString &filePathRelative, const QStringList &tags);
+    [[nodiscard]] QStringList fileTags(const QString &folderAlias, const QString &filePathRelative) const;
+
     void parseCustomStateRequest(QLocalSocket *socket, const QVariantMap &message);
     void parseThumbnailRequest(QLocalSocket *socket, const QVariantMap &message);
 
@@ -64,6 +68,8 @@ private:
     QLocalServer _localServer;
     QStringList _runningLsColJobsForPaths;
     QMap<qintptr, QMetaObject::Connection> _customStateSocketConnections;
+    // keyed by folder alias and relative file path; only files that have tags are stored
+    QHash<QString, QStringList> _fileTags;
     qint64 _isSharedInvalidationInterval = 0;
 };
 } // namespace OCC

@@ -5,6 +5,7 @@
 
 #include "customstateprovider.h"
 #include "customstateprovideripc.h"
+#include "configvfscfapishellext.h"
 #include <Shlguid.h>
 
 extern long dllObjectsCount;
@@ -53,32 +54,42 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
 
     VfsShellExtensions::CustomStateProviderIpc customStateProviderIpc;
 
-    const auto states = customStateProviderIpc.fetchCustomStatesForFile(itemPathString);
+    QStringList tags;
+    const auto states = customStateProviderIpc.fetchCustomStatesForFile(itemPathString, &tags);
+
+    const auto appendItemProperty = [this, &properties](int stateValue, const QString &value) {
+        auto foundAvalability = _stateIconsAvailibility.constFind(stateValue);
+        if (foundAvalability == std::cend(_stateIconsAvailibility)) {
+            const auto hIcon = ExtractIcon(NULL, _dllFilePath.toStdWString().c_str(), stateValue);
+            _stateIconsAvailibility[stateValue] = hIcon != NULL;
+            if (hIcon) {
+                DestroyIcon(hIcon);
+            }
+            foundAvalability = _stateIconsAvailibility.constFind(stateValue);
+        }
+
+        if (!foundAvalability.value()) {
+            return;
+        }
+
+        winrt::Windows::Storage::Provider::StorageProviderItemProperty itemProperty;
+        itemProperty.Id(stateValue);
+        itemProperty.Value(value.toStdWString());
+        itemProperty.IconResource(QString(_dllFilePath + QStringLiteral(",%1").arg(QString::number(stateValue))).toStdWString());
+        properties.push_back(std::move(itemProperty));
+    };
 
     for (const auto &state : states) {
         const auto stateValue = state.canConvert<int>() ? state.toInt() : -1;
 
         if (stateValue >= 0) {
-            auto foundAvalability = _stateIconsAvailibility.constFind(stateValue);
-            if (foundAvalability == std::cend(_stateIconsAvailibility)) {
-                const auto hIcon = ExtractIcon(NULL, _dllFilePath.toStdWString().c_str(), stateValue);
-                _stateIconsAvailibility[stateValue] = hIcon != NULL;
-                if (hIcon) {
-                    DestroyIcon(hIcon); 
-                }
-                foundAvalability = _stateIconsAvailibility.constFind(stateValue);
-            }
-
-            if (!foundAvalability.value()) {
-                continue;
-            }
-
-            winrt::Windows::Storage::Provider::StorageProviderItemProperty itemProperty;
-            itemProperty.Id(stateValue);
-            itemProperty.Value(QStringLiteral("Value%1").arg(stateValue).toStdWString());
-            itemProperty.IconResource(QString(_dllFilePath + QStringLiteral(",%1").arg(QString::number(stateValue))).toStdWString());
-            properties.push_back(std::move(itemProperty));
+            appendItemProperty(stateValue, QStringLiteral("Value%1").arg(stateValue));
         }
+    }
+
+    if (!tags.isEmpty()) {
+        const auto tagsStateValue = QString(CUSTOM_STATE_ICON_TAGS_INDEX).toInt() - QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt();
+        appendItemProperty(tagsStateValue, tags.join(QStringLiteral(", ")));
     }
 
     return winrt::single_threaded_vector(std::move(properties));
