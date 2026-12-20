@@ -15,6 +15,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalSocket>
+#include <QRegularExpression>
 
 namespace {
 constexpr auto isSharedInvalidationInterval = 2 * 60 * 1000; // 2 minutes, so we don't make fetch sharees requests too often
@@ -101,7 +102,7 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
         return;
     }
 
-    const auto composeMessageReplyFromRecord = [](const SyncJournalFileRecord &record) {
+    const auto composeMessageReplyFromRecord = [this](const SyncJournalFileRecord &record, const QString &folderAlias) {
         QVariantList states;
         if (record._lockstate._locked) {
             states.push_back(QString(CUSTOM_STATE_ICON_LOCKED_INDEX).toInt() - QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt());
@@ -110,12 +111,13 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
             states.push_back(QString(CUSTOM_STATE_ICON_SHARED_INDEX).toInt() - QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt());
         }
         return QVariantMap{{VfsShellExtensions::Protocol::CustomStateDataKey,
-            QVariantMap{{VfsShellExtensions::Protocol::CustomStateStatesKey, states}}}};
+            QVariantMap{{VfsShellExtensions::Protocol::CustomStateStatesKey, states},
+                {VfsShellExtensions::Protocol::CustomStateTagsKey, _tagsCache.value(folderAlias + QLatin1Char('|') + record.path())}}}};
     };
 
     if (QDateTime::currentMSecsSinceEpoch() - record._lastShareStateFetchedTimestamp < _isSharedInvalidationInterval) {
         qCInfo(lcShellExtServer) << record.path() << " record._lastShareStateFetchedTimestamp has less than " << _isSharedInvalidationInterval << " ms difference with QDateTime::currentMSecsSinceEpoch(). Returning data from SyncJournal.";
-        sendJsonMessageWithVersion(socket, composeMessageReplyFromRecord(record));
+        sendJsonMessageWithVersion(socket, composeMessageReplyFromRecord(record, customStateRequestInfo.folderAlias));
         closeSession(socket);
         return;
     }
@@ -133,7 +135,7 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
 
     if (_runningLsColJobsForPaths.contains(lsColJobPath)) {
         qCInfo(lcShellExtServer) << "LsColJob is already running for path: " << lsColJobPath;
-        sendJsonMessageWithVersion(socket, composeMessageReplyFromRecord(record));
+        sendJsonMessageWithVersion(socket, composeMessageReplyFromRecord(record, customStateRequestInfo.folderAlias));
         closeSession(socket);
         return;
     }
@@ -155,12 +157,12 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
             return;
         }
         qCInfo(lcShellExtServer) << "Sending reply from LsColJob for socket: " << socket->socketDescriptor() << " and record: " << record.path();
-        sendJsonMessageWithVersion(socket, composeMessageReplyFromRecord(record));
+        sendJsonMessageWithVersion(socket, composeMessageReplyFromRecord(record, folderAlias));
         closeSession(socket);
     }));
 
     auto *const lsColJob = new LsColJob(folder->accountState()->account(), QDir::cleanPath(folder->remotePath() + lsColJobPath));
-    lsColJob->setProperties({QByteArrayLiteral("http://owncloud.org/ns:share-types"), QByteArrayLiteral("http://owncloud.org/ns:permissions"), QByteArrayLiteral("http://nextcloud.org/ns:is-mount-root")});
+    lsColJob->setProperties({QByteArrayLiteral("http://owncloud.org/ns:share-types"), QByteArrayLiteral("http://owncloud.org/ns:permissions"), QByteArrayLiteral("http://nextcloud.org/ns:is-mount-root"), QByteArrayLiteral("http://owncloud.org/ns:tags")});
 
     const auto folderAlias = customStateRequestInfo.folderAlias;
 
@@ -178,6 +180,22 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
         if (filePathAdjusted.isEmpty() || filePathAdjusted == lsColJobPath) {
             // we are skipping the first item as it is the current path, but we are interested in nested items
             return;
+        }
+        {
+            // Nextcloud system tags come as "<tag>name1</tag><tag>name2</tag>"
+            const auto tagsXml = properties.value(QStringLiteral("tags"));
+            QStringList tagNames;
+            auto tagsMatches = QRegularExpression(QStringLiteral("<tag>(.*?)</tag>")).globalMatch(tagsXml);
+            while (tagsMatches.hasNext()) {
+                tagNames.push_back(tagsMatches.next().captured(1));
+            }
+            tagNames.sort();
+            const auto tagsCacheKey = folderAlias + QLatin1Char('|') + filePathAdjusted;
+            if (tagNames.isEmpty()) {
+                _tagsCache.remove(tagsCacheKey);
+            } else {
+                _tagsCache.insert(tagsCacheKey, tagNames.join(QString(QChar(0x060C)) + QLatin1Char(' ')));
+            }
         }
         if (!folder || !folder->journalDb()->getFileRecord(filePathAdjusted, &record) || !record.isValid()) {
             return;

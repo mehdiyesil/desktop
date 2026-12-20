@@ -63,6 +63,7 @@ private Q_SLOTS:
 private:
     QLocalServer _localServer;
     QStringList _runningLsColJobsForPaths;
+    QHash<QString, QString> _tagsCache; // key: folderAlias + "|" + relative path, value: comma separated tag names
     QMap<qintptr, QMetaObject::Connection> _customStateSocketConnections;
     qint64 _isSharedInvalidationInterval = 0;
 };

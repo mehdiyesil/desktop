@@ -16,7 +16,7 @@ public:
     CustomStateProviderIpc() = default;
     ~CustomStateProviderIpc();
 
-    QVariantList fetchCustomStatesForFile(const QString &filePath);
+    QVariantList fetchCustomStatesForFile(const QString &filePath, QString *tags = nullptr);
 
 private:
     bool connectSocketToServer(const QString &serverName);

@@ -19,7 +19,7 @@ CustomStateProviderIpc::~CustomStateProviderIpc()
     disconnectSocketFromServer();
 }
 
-QVariantList CustomStateProviderIpc::fetchCustomStatesForFile(const QString &filePath)
+QVariantList CustomStateProviderIpc::fetchCustomStatesForFile(const QString &filePath, QString *tags)
 {
     const auto sendMessageAndReadyRead = [this](QVariantMap &message) {
         _localSocket.write(VfsShellExtensions::Protocol::createJsonMessage(message));
@@ -56,7 +56,11 @@ QVariantList CustomStateProviderIpc::fetchCustomStatesForFile(const QString &fil
     if (!VfsShellExtensions::Protocol::validateProtocolVersion(message) || !message.contains(VfsShellExtensions::Protocol::CustomStateDataKey)) {
         return {};
     }
-    const auto customStates = message.value(VfsShellExtensions::Protocol::CustomStateDataKey).toMap().value(VfsShellExtensions::Protocol::CustomStateStatesKey).toList();
+    const auto customStateData = message.value(VfsShellExtensions::Protocol::CustomStateDataKey).toMap();
+    const auto customStates = customStateData.value(VfsShellExtensions::Protocol::CustomStateStatesKey).toList();
+    if (tags) {
+        *tags = customStateData.value(VfsShellExtensions::Protocol::CustomStateTagsKey).toString();
+    }
     disconnectSocketFromServer();
 
     return customStates;

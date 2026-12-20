@@ -9,6 +9,8 @@
 
 extern long dllObjectsCount;
 
+static constexpr int CFAPI_SHELLEXT_TAGS_PROPERTY_ID = 100;
+
 namespace winrt::CfApiShellExtensions::implementation {
 
 CustomStateProvider::CustomStateProvider()
@@ -53,7 +55,8 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
 
     VfsShellExtensions::CustomStateProviderIpc customStateProviderIpc;
 
-    const auto states = customStateProviderIpc.fetchCustomStatesForFile(itemPathString);
+    QString tags;
+    const auto states = customStateProviderIpc.fetchCustomStatesForFile(itemPathString, &tags);
 
     for (const auto &state : states) {
         const auto stateValue = state.canConvert<int>() ? state.toInt() : -1;
@@ -79,6 +82,14 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
             itemProperty.IconResource(QString(_dllFilePath + QStringLiteral(",%1").arg(QString::number(stateValue))).toStdWString());
             properties.push_back(std::move(itemProperty));
         }
+    }
+
+    if (!tags.isEmpty()) {
+        // Nextcloud system tags, shown as a "Tags" column in File Explorer's details view.
+        winrt::Windows::Storage::Provider::StorageProviderItemProperty tagsProperty;
+        tagsProperty.Id(CFAPI_SHELLEXT_TAGS_PROPERTY_ID);
+        tagsProperty.Value(tags.toStdWString());
+        properties.push_back(std::move(tagsProperty));
     }
 
     return winrt::single_threaded_vector(std::move(properties));
