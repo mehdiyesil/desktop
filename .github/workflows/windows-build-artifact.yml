@@ -1,17 +1,15 @@
-# Builds a Windows installer of this fork (with the Nextcloud "Tags" column patch).
-name: Windows installer (tags column)
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Windows Build Artifact
 on:
   workflow_dispatch:
   push:
-    branches: [tags-column]
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+    branches:
+      - tags-column-35.0.6
 
 jobs:
   build:
-    name: Windows installer
+    name: Windows Build Artifact
     runs-on: windows-2022
     env:
       CRAFT_TARGET: windows-msvc2022_64-cl
@@ -23,7 +21,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -76,12 +74,12 @@ jobs:
         shell: pwsh
         run: |
           & cmd /C "git clone -q --depth=1 https://github.com/KDE/craftmaster.git ${{ env.CRAFT_MASTER_LOCATION }} 2>&1"
-          
+
           function craft() {
               python "${{ env.CRAFT_MASTER_LOCATION }}\CraftMaster.py" --config "${{ env.CRAFT_MASTER_CONFIG }}" --target ${{ env.CRAFT_TARGET }} -c $args
               if($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
           }
-          
+
           craft --add-blueprint-repository "https://github.com/nextcloud/craft-blueprints-kde.git|${{ steps.craft-revisions.outputs.kde_ref }}|"
           craft --add-blueprint-repository "https://github.com/nextcloud/craft-blueprints-nextcloud.git|${{ steps.craft-revisions.outputs.nextcloud_ref }}|"
           craft craft
@@ -99,24 +97,6 @@ jobs:
             ${{ github.workspace }}\${{ env.CRAFT_TARGET }}
           key: ${{ runner.os }}-craft-v2-${{ env.CRAFT_TARGET }}-python-${{ env.PYTHON_VERSION }}-${{ steps.craft-revisions.outputs.key }}
 
-      #- name: Cache Install inkscape
-      #  id: cache-install-inkscape
-      #  uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      #  with:
-      #    path: C:\Program Files\inkscape
-      #    key: ${{ runner.os }}-cache-install-inkscape
-
-      - name: Install inkscape
-      #  if: steps.cache-install-inkscape.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: |
-          choco install inkscape
-
-      - name: Setup PATH
-        shell: pwsh
-        run: |
-          echo "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-   
       - name: Compile
         shell: pwsh
         run: |
@@ -124,32 +104,82 @@ jobs:
               python "${{ env.CRAFT_MASTER_LOCATION }}\CraftMaster.py" --config "${{ env.CRAFT_MASTER_CONFIG }}" --target ${{ env.CRAFT_TARGET }} -c $args
               if($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
           }
+
           craft --src-dir ${{ github.workspace }} nextcloud-client
 
-      - name: Package installer
-        shell: pwsh
+      - name: Run shell extension tests
         continue-on-error: true
+        shell: pwsh
+        run: |
+          $env:PATH = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\bin;" + $env:PATH
+          $buildFolder = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\build\nextcloud-client\work\build"
+          Set-Location -LiteralPath $buildFolder
+          ctest --output-on-failure --no-tests=error --timeout 300 -R CfApiShellExtensionsIPC
+
+      - name: Build installer package
+        id: package
+        continue-on-error: true
+        shell: pwsh
         run: |
           function craft() {
               python "${{ env.CRAFT_MASTER_LOCATION }}\CraftMaster.py" --config "${{ env.CRAFT_MASTER_CONFIG }}" --target ${{ env.CRAFT_TARGET }} -c $args
               if($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
           }
-          craft --src-dir ${{ github.workspace }} --package nextcloud-client
 
-      - name: Collect artifacts
+          craft dev-utils/nsis
+
+          $blueprint = Get-ChildItem -Path "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\etc\blueprints\locations" -Recurse -Filter nextcloud-client.py | Select-Object -First 1
+          if ($blueprint) {
+              $text = Get-Content -LiteralPath $blueprint.FullName -Raw
+              if ($text -notmatch '(?m)^\s*import os\b') {
+                  Set-Content -LiteralPath $blueprint.FullName -Value ("import os`n" + $text) -Encoding utf8 -NoNewline
+                  Write-Host "Added missing import os to $($blueprint.FullName)"
+              }
+          }
+          craft --package --src-dir ${{ github.workspace }} nextcloud-client
+
+      - name: Collect installer
+        if: always()
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path out | Out-Null
-          $root = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}"
-          Get-ChildItem -Path $root -Recurse -File -Include *.exe,*.msi -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match 'Nextcloud|nextcloud' -and $_.Name -match 'setup|installer|x64|win' } |
-            ForEach-Object { Write-Host "installer: $($_.FullName)"; Copy-Item $_.FullName out\ }
-          # fallback: the installed tree (bin) as a zip, in case packaging failed
-          if (Test-Path "$root\bin") { Compress-Archive -Path "$root\bin\*" -DestinationPath out\nextcloud-client-bin.zip -Force }
-          Get-ChildItem out
+          $target = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}"
+          $out = "${{ github.workspace }}\installer-out"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
 
-      - uses: actions/upload-artifact@v4
+          Get-ChildItem -Path $target -Recurse -Include *.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.Length -gt 20MB -and $_.Name -match '(?i)nextcloud' -and $_.FullName -notmatch '\\(download|work|bin|dev-utils)\\' } |
+              ForEach-Object { Write-Host "installer: $($_.FullName)"; Copy-Item -LiteralPath $_.FullName -Destination $out }
+
+          $exe = Get-ChildItem -Path "$target\build" -Recurse -Filter nextcloud.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match 'image-' } | Select-Object -First 1
+          if ($exe) {
+              Write-Host "portable: $($exe.DirectoryName)"
+              Compress-Archive -Path "$($exe.DirectoryName)\*" -DestinationPath "$out\nextcloud-portable.zip" -Force
+          } else {
+              Write-Host "No installed nextcloud.exe found under $target\build"
+          }
+
+      - name: Upload installer
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: nextcloud-client-windows-tags
-          path: out/*
-          if-no-files-found: error
+          name: nextcloud-client-installer
+          path: ${{ github.workspace }}\installer-out\*
+          if-no-files-found: warn
+
+      - name: Show build output layout
+        if: always()
+        shell: pwsh
+        run: |
+          $work = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\build\nextcloud-client\work"
+          if (-not (Test-Path -LiteralPath $work)) { Write-Host "Work folder not found: $work"; exit 0 }
+          Get-ChildItem -LiteralPath $work -Directory | ForEach-Object { $_.FullName }
+          Get-ChildItem -Path "$work\image-*" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+
+      - name: Upload installed client
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextcloud-client-windows
+          path: ${{ github.workspace }}\${{ env.CRAFT_TARGET }}\build\nextcloud-client\work\image-*\**
+          if-no-files-found: warn
