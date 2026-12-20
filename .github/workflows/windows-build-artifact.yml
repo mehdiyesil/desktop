@@ -97,11 +97,6 @@ jobs:
             ${{ github.workspace }}\${{ env.CRAFT_TARGET }}
           key: ${{ runner.os }}-craft-v2-${{ env.CRAFT_TARGET }}-python-${{ env.PYTHON_VERSION }}-${{ steps.craft-revisions.outputs.key }}
 
-      - name: Setup PATH
-        shell: pwsh
-        run: |
-          echo "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-
       - name: Compile
         shell: pwsh
         run: |
@@ -116,6 +111,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
+          $env:PATH = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\bin;" + $env:PATH
           $buildFolder = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\build\nextcloud-client\work\build"
           Set-Location -LiteralPath $buildFolder
           ctest --output-on-failure --no-tests=error --timeout 300 -R CfApiShellExtensionsIPC
@@ -125,6 +121,7 @@ jobs:
         shell: pwsh
         run: |
           $work = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\build\nextcloud-client\work"
+          if (-not (Test-Path -LiteralPath $work)) { Write-Host "Work folder not found: $work"; exit 0 }
           Get-ChildItem -LiteralPath $work -Directory | ForEach-Object { $_.FullName }
           Get-ChildItem -Path "$work\image-*" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
 
