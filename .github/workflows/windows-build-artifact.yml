@@ -127,6 +127,15 @@ jobs:
           }
 
           craft dev-utils/nsis
+
+          $blueprint = Get-ChildItem -Path "${{ github.workspace }}\${{ env.CRAFT_TARGET }}\etc\blueprints\locations" -Recurse -Filter nextcloud-client.py | Select-Object -First 1
+          if ($blueprint) {
+              $text = Get-Content -LiteralPath $blueprint.FullName -Raw
+              if ($text -notmatch '(?m)^\s*import os\b') {
+                  Set-Content -LiteralPath $blueprint.FullName -Value ("import os`n" + $text) -Encoding utf8 -NoNewline
+                  Write-Host "Added missing import os to $($blueprint.FullName)"
+              }
+          }
           craft --package --src-dir ${{ github.workspace }} nextcloud-client
 
       - name: Collect installer
@@ -134,10 +143,21 @@ jobs:
         shell: pwsh
         run: |
           $target = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}"
-          New-Item -ItemType Directory -Force -Path "${{ github.workspace }}\installer-out" | Out-Null
-          Get-ChildItem -Path "$target\tmp", "$target\build", "$target\packages" -Recurse -Include *.exe,*.7z,*.zip,*.msi -ErrorAction SilentlyContinue |
-              Where-Object { $_.Length -gt 20MB -and $_.FullName -notmatch '\\work\\' } |
-              ForEach-Object { Write-Host $_.FullName; Copy-Item -LiteralPath $_.FullName -Destination "${{ github.workspace }}\installer-out" }
+          $out = "${{ github.workspace }}\installer-out"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+          Get-ChildItem -Path $target -Recurse -Include *.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.Length -gt 20MB -and $_.Name -match '(?i)nextcloud' -and $_.FullName -notmatch '\\(download|work|bin|dev-utils)\\' } |
+              ForEach-Object { Write-Host "installer: $($_.FullName)"; Copy-Item -LiteralPath $_.FullName -Destination $out }
+
+          $exe = Get-ChildItem -Path "$target\build" -Recurse -Filter nextcloud.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match 'image-' } | Select-Object -First 1
+          if ($exe) {
+              Write-Host "portable: $($exe.DirectoryName)"
+              Compress-Archive -Path "$($exe.DirectoryName)\*" -DestinationPath "$out\nextcloud-portable.zip" -Force
+          } else {
+              Write-Host "No installed nextcloud.exe found under $target\build"
+          }
 
       - name: Upload installer
         if: always()
