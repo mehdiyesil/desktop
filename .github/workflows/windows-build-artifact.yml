@@ -3,6 +3,9 @@
 name: Windows Build Artifact
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - tags-column
 
 jobs:
   build:
