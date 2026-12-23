@@ -9,8 +9,10 @@
 
 #include "accessmanager.h"
 #include "common/filesystembase.h"
+#include "common/shellextensionutils.h"
 #include "common/utility.h"
 #include "hydrationjob.h"
+#include "syncrootitemproperties.h"
 #include "theme.h"
 #include "vfs_cfapi.h"
 
@@ -791,6 +793,11 @@ QString retrieveWindowsSid()
     return {};
 }
 
+QString syncRootIdFor(const QString &providerName, const QString &windowsSid, const QString &accountDisplayName, const QString &folderAlias)
+{
+    return QStringLiteral("%1!%2!%3!%4").arg(providerName).arg(windowsSid).arg(accountDisplayName).arg(folderAlias);
+}
+
 bool createSyncRootRegistryKeys(const QString &providerName,
                                 const QString &folderAlias,
                                 const QString &navigationPaneClsid,
@@ -811,7 +818,7 @@ bool createSyncRootRegistryKeys(const QString &providerName,
     // multiple sync folders for the same account) folder registry keys go like:
     // Nextcloud!S-1-5-21-2096452760-2617351404-2281157308-1001!user@nextcloud.lan:8080!0,
     // Nextcloud!S-1-5-21-2096452760-2617351404-2281157308-1001!user@nextcloud.lan:8080!1, etc. for each sync folder
-    const auto syncRootId = QStringLiteral("%1!%2!%3!%4").arg(providerName).arg(windowsSid).arg(accountDisplayName).arg(folderAlias);
+    const auto syncRootId = syncRootIdFor(providerName, windowsSid, accountDisplayName, folderAlias);
     const QString providerSyncRootIdRegistryKey = syncRootManagerRegKey + QStringLiteral("\\") + syncRootId;
     const QString providerSyncRootIdUserSyncRootsRegistryKey = providerSyncRootIdRegistryKey + QStringLiteral(R"(\UserSyncRoots\)");
 
@@ -930,9 +937,15 @@ OCC::Result<void, QString> OCC::CfApiWrapper::registerSyncRoot(const QString &pa
     Q_ASSERT(result == S_OK);
     if (result != S_OK) {
         return QString::fromWCharArray(_com_error(result).ErrorMessage());
-    } else {
-        return {};
     }
+
+    const auto syncRootId = syncRootIdFor(providerName, retrieveWindowsSid(), accountDisplayName, folderAlias);
+    // registering the property definition may rewrite the sync root registry values, so set ours again afterwards
+    if (defineSyncRootItemProperty(syncRootId, VfsShellExtensions::TagsItemPropertyId, QCoreApplication::translate("CfApiWrapper", "Tags"))) {
+        createSyncRootRegistryKeys(providerName, folderAlias, navigationPaneClsid, displayName, accountDisplayName, path);
+    }
+
+    return {};
 }
 
 void unregisterSyncRootShellExtensions(const QString &providerName, const QString &folderAlias, const QString &accountDisplayName)
@@ -944,7 +957,7 @@ void unregisterSyncRootShellExtensions(const QString &providerName, const QStrin
         return;
     }
 
-    const auto syncRootId = QStringLiteral("%1!%2!%3!%4").arg(providerName).arg(windowsSid).arg(accountDisplayName).arg(folderAlias);
+    const auto syncRootId = syncRootIdFor(providerName, windowsSid, accountDisplayName, folderAlias);
 
     const QString providerSyncRootIdRegistryKey = syncRootManagerRegKey + QStringLiteral("\\") + syncRootId;
 

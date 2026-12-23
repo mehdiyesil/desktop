@@ -8,6 +8,8 @@ if (WIN32)
         cfapiwrapper.cpp
         hydrationjob.h
         hydrationjob.cpp
+        syncrootitemproperties.h
+        syncrootitemproperties.cpp
         vfs_cfapi.h
         vfs_cfapi.cpp
     )
@@ -18,6 +20,7 @@ if (WIN32)
     target_link_libraries(nextcloudsync_vfs_cfapi PRIVATE
         Nextcloud::sync
         cldapi
+        onecoreuap
     )
 
     target_compile_definitions(nextcloudsync_vfs_cfapi PRIVATE QT_NO_KEYWORDS)

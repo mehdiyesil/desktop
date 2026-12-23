@@ -88,8 +88,7 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
     }
 
     if (!tags.isEmpty()) {
-        const auto tagsStateValue = QString(CUSTOM_STATE_ICON_TAGS_INDEX).toInt() - QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt();
-        appendItemProperty(tagsStateValue, tags.join(QStringLiteral(", ")));
+        appendItemProperty(VfsShellExtensions::TagsItemPropertyId, tags.join(QStringLiteral(", ")));
     }
 
     return winrt::single_threaded_vector(std::move(properties));

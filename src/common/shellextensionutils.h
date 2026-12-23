@@ -11,6 +11,11 @@
 #include <QVariantMap>
 
 namespace VfsShellExtensions {
+/**
+ * @brief Id of the item property that carries a file's tags. It is also the index of the tags icon in the shell extension library.
+ */
+static constexpr int TagsItemPropertyId = 2;
+
 QString serverNameForApplicationName(const QString &applicationName);
 QString serverNameForApplicationNameDefault();
 
