@@ -56,6 +56,7 @@ private:
     void processThumbnailRequest(QLocalSocket *socket, const ThumbnailRequestInfo &thumbnailRequestInfo);
 
     void setFileTags(const QString &folderAlias, const QString &filePathRelative, const QStringList &tags);
+    [[nodiscard]] bool hasFileTags(const QString &folderAlias, const QString &filePathRelative) const;
     [[nodiscard]] QStringList fileTags(const QString &folderAlias, const QString &filePathRelative) const;
 
     void parseCustomStateRequest(QLocalSocket *socket, const QVariantMap &message);

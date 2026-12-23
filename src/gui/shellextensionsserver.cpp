@@ -114,7 +114,8 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
                         {VfsShellExtensions::Protocol::CustomStateTagsKey, fileTags(folderAlias, record.path())}}}};
     };
 
-    if (QDateTime::currentMSecsSinceEpoch() - record._lastShareStateFetchedTimestamp < _isSharedInvalidationInterval) {
+    if (hasFileTags(customStateRequestInfo.folderAlias, record.path())
+        && QDateTime::currentMSecsSinceEpoch() - record._lastShareStateFetchedTimestamp < _isSharedInvalidationInterval) {
         qCInfo(lcShellExtServer) << record.path() << " record._lastShareStateFetchedTimestamp has less than " << _isSharedInvalidationInterval << " ms difference with QDateTime::currentMSecsSinceEpoch(). Returning data from SyncJournal.";
         sendJsonMessageWithVersion(socket, composeMessageReplyFromRecord(record));
         closeSession(socket);
@@ -220,12 +221,12 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
 
 void ShellExtensionsServer::setFileTags(const QString &folderAlias, const QString &filePathRelative, const QStringList &tags)
 {
-    const auto key = folderAlias + QLatin1Char('\n') + filePathRelative;
-    if (tags.isEmpty()) {
-        _fileTags.remove(key);
-        return;
-    }
-    _fileTags.insert(key, tags);
+    _fileTags.insert(folderAlias + QLatin1Char('\n') + filePathRelative, tags);
+}
+
+bool ShellExtensionsServer::hasFileTags(const QString &folderAlias, const QString &filePathRelative) const
+{
+    return _fileTags.contains(folderAlias + QLatin1Char('\n') + filePathRelative);
 }
 
 QStringList ShellExtensionsServer::fileTags(const QString &folderAlias, const QString &filePathRelative) const
