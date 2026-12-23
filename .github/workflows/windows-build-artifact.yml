@@ -154,6 +154,7 @@ jobs:
               Where-Object { $_.FullName -match 'image-' } | Select-Object -First 1
           if ($exe) {
               Write-Host "portable: $($exe.DirectoryName)"
+              Copy-Item -LiteralPath "${{ github.workspace }}\.github\scripts\Update-Nextcloud.ps1" -Destination $exe.DirectoryName
               Compress-Archive -Path "$($exe.DirectoryName)\*" -DestinationPath "$out\nextcloud-portable.zip" -Force
           } else {
               Write-Host "No installed nextcloud.exe found under $target\build"
