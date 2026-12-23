@@ -4,6 +4,7 @@
  */
 
 #include "customstateprovider.h"
+#include "common/shellextensionutils.h"
 #include "customstateprovideripc.h"
 #include "configvfscfapishellext.h"
 #include <Shlguid.h>
