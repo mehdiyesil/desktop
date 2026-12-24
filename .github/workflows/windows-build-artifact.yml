@@ -138,6 +138,20 @@ jobs:
                   Write-Host "Added missing import os to $($blueprint.FullName)"
               }
           }
+          if ($blueprint) {
+              $text = Get-Content -LiteralPath $blueprint.FullName -Raw
+              if ($text -notmatch 'installer\.ico') {
+                  $lines = Get-Content -LiteralPath "${{ github.workspace }}\.github\scripts\blueprint-packaging.py.txt" -Raw
+                  $anchor = '        self.defines["company"] = "Nextcloud GmbH"'
+                  if ($text.Contains($anchor)) {
+                      $text = $text.Replace($anchor, $anchor + "`n" + $lines.TrimEnd())
+                      Set-Content -LiteralPath $blueprint.FullName -Value $text -Encoding utf8 -NoNewline
+                      Write-Host "Patched packaging defines in $($blueprint.FullName)"
+                  } else {
+                      Write-Host "Anchor not found in blueprint; packaging defines not patched"
+                  }
+              }
+          }
           craft --package --src-dir ${{ github.workspace }} nextcloud-client
 
       - name: Record packaging info

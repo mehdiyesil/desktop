@@ -1,0 +1,3 @@
+        self.defines["icon"] = os.path.join(os.environ.get("GITHUB_WORKSPACE", self.sourceDir()), "admin", "win", "msi", "installer.ico")
+        self.defines["executable"] = "bin\\nextcloud.exe"
+        self.defines["registry_hook"] = 'CreateShortCut "$DESKTOP\\Nextcloud.lnk" "$INSTDIR\\bin\\nextcloud.exe"'
