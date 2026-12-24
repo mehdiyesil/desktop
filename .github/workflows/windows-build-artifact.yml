@@ -11,6 +11,8 @@ jobs:
   build:
     name: Windows Build Artifact
     runs-on: windows-2022
+    permissions:
+      contents: write
     env:
       CRAFT_TARGET: windows-msvc2022_64-cl
       CRAFT_MASTER_LOCATION: ${{ github.workspace }}\CraftMaster
@@ -137,6 +139,46 @@ jobs:
               }
           }
           craft --package --src-dir ${{ github.workspace }} nextcloud-client
+
+      - name: Record packaging info
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $target = "${{ github.workspace }}\${{ env.CRAFT_TARGET }}"
+          $info = Join-Path $env:RUNNER_TEMP "ci-info-files"
+          New-Item -ItemType Directory -Force -Path $info | Out-Null
+
+          $bp = Get-ChildItem -Path "$target\etc\blueprints\locations" -Recurse -Filter nextcloud-client.py -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($bp) {
+              Copy-Item -LiteralPath $bp.FullName -Destination "$info\nextcloud-client.py.txt"
+              Get-ChildItem -LiteralPath $bp.DirectoryName -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination "$info\bp-$($_.Name).txt" }
+          }
+          Get-ChildItem -Path "$target\craft" -Recurse -Include NullsoftInstallerPackager.py,*.nsi,*.nsh -ErrorAction SilentlyContinue |
+              Where-Object { $_.Length -lt 200KB } |
+              ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination "$info\craft-$($_.Name).txt" }
+
+          $img = Get-ChildItem -Path "$target\build\nextcloud-client\work" -Directory -Filter 'image-*' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($img) {
+              Get-ChildItem -LiteralPath $img.FullName -Depth 2 | ForEach-Object { $_.FullName.Substring($img.FullName.Length) + "  " + $_.Length } | Out-File "$info\image-layout.txt"
+          }
+          Get-ChildItem -Path $target -Recurse -Include *.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.Length -gt 20MB -and $_.FullName -notmatch '\\(bin|dev-utils)\\' } |
+              ForEach-Object { $_.FullName + "  " + $_.Length } | Out-File "$info\installers.txt"
+
+          $repo = Join-Path $env:RUNNER_TEMP "ci-info-repo"
+          git clone --depth 1 "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git" $repo
+          Set-Location $repo
+          git checkout --orphan ci-info
+          git rm -rf . | Out-Null
+          Copy-Item -Path "$info\*" -Destination $repo
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "ci info"
+          git push -f origin ci-info
 
       - name: Collect installer
         if: always()
