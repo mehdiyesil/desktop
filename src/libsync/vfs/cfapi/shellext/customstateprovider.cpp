@@ -89,7 +89,7 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
     }
 
     if (!tags.isEmpty()) {
-        appendItemProperty(VfsShellExtensions::TagsItemPropertyId, tags.join(QStringLiteral(", ")));
+        appendItemProperty(VfsShellExtensions::TagsItemPropertyId, tags.join(QStringLiteral(" - ")));
     }
 
     return winrt::single_threaded_vector(std::move(properties));
