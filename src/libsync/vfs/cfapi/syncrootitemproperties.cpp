@@ -24,6 +24,7 @@ bool defineProperty(const QString &syncRootId, int propertyId, const QString &di
 
     for (const auto &definition : definitions) {
         if (definition.Id() == propertyId) {
+            qCInfo(lcSyncRootItemProperties) << "Item property" << propertyId << "is already defined for" << syncRootId;
             return true;
         }
     }
@@ -34,6 +35,8 @@ bool defineProperty(const QString &syncRootId, int propertyId, const QString &di
     definitions.Append(definition);
 
     StorageProviderSyncRootManager::Register(info);
+    qCInfo(lcSyncRootItemProperties) << "Defined item property" << propertyId << displayName << "for" << syncRootId
+                                     << "- definitions now:" << info.StorageProviderItemPropertyDefinitions().Size();
     return true;
 }
 }

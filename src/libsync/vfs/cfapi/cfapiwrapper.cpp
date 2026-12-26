@@ -940,6 +940,7 @@ OCC::Result<void, QString> OCC::CfApiWrapper::registerSyncRoot(const QString &pa
     }
 
     const auto syncRootId = syncRootIdFor(providerName, retrieveWindowsSid(), accountDisplayName, folderAlias);
+    qCInfo(lcCfApiWrapper) << "Defining the tags item property for sync root" << syncRootId;
     // registering the property definition may rewrite the sync root registry values, so set ours again afterwards
     if (defineSyncRootItemProperty(syncRootId, VfsShellExtensions::TagsItemPropertyId, QCoreApplication::translate("CfApiWrapper", "Nextcloud tags"))) {
         createSyncRootRegistryKeys(providerName, folderAlias, navigationPaneClsid, displayName, accountDisplayName, path);
