@@ -6,6 +6,9 @@ on:
   push:
     branches:
       - tags-column
+    paths-ignore:
+      - tools/ncprobe/**
+      - .github/workflows/nc-probe.yml
 
 jobs:
   build:
