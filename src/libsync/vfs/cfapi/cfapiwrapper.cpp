@@ -12,7 +12,6 @@
 #include "common/shellextensionutils.h"
 #include "common/utility.h"
 #include "hydrationjob.h"
-#include "syncrootitemproperties.h"
 #include "theme.h"
 #include "vfs_cfapi.h"
 
@@ -821,6 +820,7 @@ bool createSyncRootRegistryKeys(const QString &providerName,
     const auto syncRootId = syncRootIdFor(providerName, windowsSid, accountDisplayName, folderAlias);
     const QString providerSyncRootIdRegistryKey = syncRootManagerRegKey + QStringLiteral("\\") + syncRootId;
     const QString providerSyncRootIdUserSyncRootsRegistryKey = providerSyncRootIdRegistryKey + QStringLiteral(R"(\UserSyncRoots\)");
+    const QString tagsCustomStateRegistryKey = providerSyncRootIdRegistryKey + QStringLiteral(R"(\CustomStates\%1)").arg(VfsShellExtensions::TagsItemPropertyId);
 
     struct RegistryKeyInfo {
         QString subKey;
@@ -843,7 +843,9 @@ bool createSyncRootRegistryKeys(const QString &providerName,
         {providerSyncRootIdUserSyncRootsRegistryKey, windowsSid, REG_SZ, syncRootPath},
         {providerSyncRootIdRegistryKey, QStringLiteral("CustomStateHandler"), REG_SZ, CFAPI_SHELLEXT_CUSTOM_STATE_HANDLER_CLASS_ID_REG},
         {providerSyncRootIdRegistryKey, QStringLiteral("ThumbnailProvider"), REG_SZ, CFAPI_SHELLEXT_THUMBNAIL_HANDLER_CLASS_ID_REG},
-        {providerSyncRootIdRegistryKey, QStringLiteral("NamespaceCLSID"), REG_SZ, QString(navigationPaneClsid)}};
+        {providerSyncRootIdRegistryKey, QStringLiteral("NamespaceCLSID"), REG_SZ, QString(navigationPaneClsid)},
+        // makes Explorer offer the tags as a column of its own
+        {tagsCustomStateRegistryKey, QStringLiteral("DisplayName"), REG_SZ, QCoreApplication::translate("CfApiWrapper", "Nextcloud tags")}};
 
     for (const auto &registryKeyToSet : std::as_const(registryKeysToSet)) {
         if (!OCC::Utility::registrySetKeyValue(HKEY_LOCAL_MACHINE,
@@ -937,13 +939,6 @@ OCC::Result<void, QString> OCC::CfApiWrapper::registerSyncRoot(const QString &pa
     Q_ASSERT(result == S_OK);
     if (result != S_OK) {
         return QString::fromWCharArray(_com_error(result).ErrorMessage());
-    }
-
-    const auto syncRootId = syncRootIdFor(providerName, retrieveWindowsSid(), accountDisplayName, folderAlias);
-    qCInfo(lcCfApiWrapper) << "Defining the tags item property for sync root" << syncRootId;
-    // registering the property definition may rewrite the sync root registry values, so set ours again afterwards
-    if (defineSyncRootItemProperty(syncRootId, VfsShellExtensions::TagsItemPropertyId, QCoreApplication::translate("CfApiWrapper", "Nextcloud tags"))) {
-        createSyncRootRegistryKeys(providerName, folderAlias, navigationPaneClsid, displayName, accountDisplayName, path);
     }
 
     return {};
