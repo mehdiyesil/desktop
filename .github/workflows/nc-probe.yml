@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Build ncprobe
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - tags-column
+    paths:
+      - tools/ncprobe/**
+      - .github/workflows/nc-probe.yml
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+      - name: Build
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /std:c++17 /EHsc /W3 tools\ncprobe\ncprobe.cpp /Fe:ncprobe.exe windowsapp.lib ole32.lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ncprobe
+          path: ncprobe.exe
+          if-no-files-found: error
