@@ -412,6 +412,25 @@ private Q_SLOTS:
         QCOMPARE(VfsShellExtensions::tagsFromSystemTagsProperty(property), expectedTags);
     }
 
+    void testJalaliDateTimeText_data()
+    {
+        QTest::addColumn<QDateTime>("dateTime");
+        QTest::addColumn<QString>("expectedText");
+
+        QTest::newRow("invalid") << QDateTime() << QString();
+        QTest::newRow("first day of the year") << QDateTime(QDate(2026, 3, 21), QTime(0, 5), Qt::LocalTime) << u"\u06F1\u06F4\u06F0\u06F5/\u06F0\u06F1/\u06F0\u06F1 \u06F0\u06F0:\u06F0\u06F5"_s;
+        QTest::newRow("last day of the old year") << QDateTime(QDate(2026, 3, 20), QTime(23, 59), Qt::LocalTime) << u"\u06F1\u06F4\u06F0\u06F4/\u06F1\u06F2/\u06F2\u06F9 \u06F2\u06F3:\u06F5\u06F9"_s;
+        QTest::newRow("winter day") << QDateTime(QDate(2026, 12, 27), QTime(14, 50), Qt::LocalTime) << u"\u06F1\u06F4\u06F0\u06F5/\u06F1\u06F0/\u06F0\u06F6 \u06F1\u06F4:\u06F5\u06F0"_s;
+    }
+
+    void testJalaliDateTimeText()
+    {
+        QFETCH(QDateTime, dateTime);
+        QFETCH(QString, expectedText);
+
+        QCOMPARE(VfsShellExtensions::jalaliDateTimeText(dateTime), expectedText);
+    }
+
     void cleanupTestCase()
     {
         QTemporaryDir dir;

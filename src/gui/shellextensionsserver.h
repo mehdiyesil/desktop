@@ -56,6 +56,8 @@ private:
     void processThumbnailRequest(QLocalSocket *socket, const ThumbnailRequestInfo &thumbnailRequestInfo);
 
     void setFileTags(const QString &folderAlias, const QString &filePathRelative, const QStringList &tags);
+    void setFileUploadTime(const QString &folderAlias, const QString &filePathRelative, qint64 uploadTime);
+    [[nodiscard]] qint64 fileUploadTime(const QString &folderAlias, const QString &filePathRelative) const;
     [[nodiscard]] bool hasFileTags(const QString &folderAlias, const QString &filePathRelative) const;
     [[nodiscard]] QStringList fileTags(const QString &folderAlias, const QString &filePathRelative) const;
 
@@ -71,6 +73,7 @@ private:
     QMap<qintptr, QMetaObject::Connection> _customStateSocketConnections;
     // keyed by folder alias and relative file path; only files that have tags are stored
     QHash<QString, QStringList> _fileTags;
+    QHash<QString, qint64> _fileUploadTimes;
     qint64 _isSharedInvalidationInterval = 0;
 };
 } // namespace OCC

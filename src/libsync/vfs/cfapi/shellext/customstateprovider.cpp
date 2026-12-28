@@ -6,7 +6,6 @@
 #include "customstateprovider.h"
 #include "common/shellextensionutils.h"
 #include "customstateprovideripc.h"
-#include "configvfscfapishellext.h"
 #include <Shlguid.h>
 
 extern long dllObjectsCount;
@@ -55,8 +54,8 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
 
     VfsShellExtensions::CustomStateProviderIpc customStateProviderIpc;
 
-    QStringList tags;
-    const auto states = customStateProviderIpc.fetchCustomStatesForFile(itemPathString, &tags);
+    VfsShellExtensions::CustomStateFileDetails details;
+    const auto states = customStateProviderIpc.fetchCustomStatesForFile(itemPathString, &details);
 
     const auto appendItemProperty = [this, &properties](int stateValue, const QString &value) {
         auto foundAvalability = _stateIconsAvailibility.constFind(stateValue);
@@ -80,6 +79,13 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
         properties.push_back(std::move(itemProperty));
     };
 
+    const auto appendColumnProperty = [&properties](int propertyId, const QString &value) {
+        winrt::Windows::Storage::Provider::StorageProviderItemProperty itemProperty;
+        itemProperty.Id(propertyId);
+        itemProperty.Value(value.toStdWString());
+        properties.push_back(std::move(itemProperty));
+    };
+
     for (const auto &state : states) {
         const auto stateValue = state.canConvert<int>() ? state.toInt() : -1;
 
@@ -88,8 +94,16 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
         }
     }
 
-    if (!tags.isEmpty()) {
-        appendItemProperty(VfsShellExtensions::TagsItemPropertyId, tags.join(QStringLiteral(" - ")));
+    if (!details.tags.isEmpty()) {
+        appendColumnProperty(VfsShellExtensions::TagsItemPropertyId, details.tags.join(QStringLiteral(" - ")));
+    }
+
+    if (details.modTime > 0) {
+        appendColumnProperty(VfsShellExtensions::ModifiedJalaliItemPropertyId, VfsShellExtensions::jalaliDateTimeText(QDateTime::fromSecsSinceEpoch(details.modTime)));
+    }
+
+    if (details.uploadTime > 0) {
+        appendColumnProperty(VfsShellExtensions::UploadedJalaliItemPropertyId, VfsShellExtensions::jalaliDateTimeText(QDateTime::fromSecsSinceEpoch(details.uploadTime)));
     }
 
     return winrt::single_threaded_vector(std::move(properties));

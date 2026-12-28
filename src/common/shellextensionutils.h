@@ -6,15 +6,18 @@
 #pragma once
 #include "config.h"
 #include <QByteArray>
+#include <QDateTime>
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
 
 namespace VfsShellExtensions {
 /**
- * @brief Id of the item property that carries a file's tags. It is also the index of the tags icon in the shell extension library.
+ * @brief Ids of the item properties shown as Explorer columns of their own. The ids must differ from the icon indexes of the custom states.
  */
 static constexpr int TagsItemPropertyId = 2;
+static constexpr int ModifiedJalaliItemPropertyId = 3;
+static constexpr int UploadedJalaliItemPropertyId = 4;
 
 QString serverNameForApplicationName(const QString &applicationName);
 QString serverNameForApplicationNameDefault();
@@ -28,11 +31,19 @@ QString serverNameForApplicationNameDefault();
  */
 QStringList tagsFromSystemTagsProperty(const QString &systemTagsProperty);
 
+/**
+ * @brief Formats a point in time as a Jalali (Solar Hijri) date and time with Persian digits, e.g. "۱۴۰۵/۱۰/۰۶ ۱۴:۵۰".
+ * The time is shown in the local time zone. Returns an empty string for an invalid date and time.
+ */
+QString jalaliDateTimeText(const QDateTime &dateTime);
+
 namespace Protocol {
     static constexpr auto CustomStateProviderRequestKey = "customStateProviderRequest";
     static constexpr auto CustomStateDataKey = "customStateData";
     static constexpr auto CustomStateStatesKey = "states";
     static constexpr auto CustomStateTagsKey = "tags";
+    static constexpr auto CustomStateUploadTimeKey = "uploadTime";
+    static constexpr auto CustomStateModTimeKey = "modTime";
     static constexpr auto FilePathKey = "filePath";
     static constexpr auto ThumbnailProviderRequestKey = "thumbnailProviderRequest";
     static constexpr auto ThumbnailProviderRequestFileSizeKey = "fileSize";

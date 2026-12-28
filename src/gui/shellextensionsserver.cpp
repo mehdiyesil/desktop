@@ -111,7 +111,9 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
         }
         return QVariantMap{{VfsShellExtensions::Protocol::CustomStateDataKey,
             QVariantMap{{VfsShellExtensions::Protocol::CustomStateStatesKey, states},
-                        {VfsShellExtensions::Protocol::CustomStateTagsKey, fileTags(folderAlias, record.path())}}}};
+                        {VfsShellExtensions::Protocol::CustomStateTagsKey, fileTags(folderAlias, record.path())},
+                        {VfsShellExtensions::Protocol::CustomStateUploadTimeKey, fileUploadTime(folderAlias, record.path())},
+                        {VfsShellExtensions::Protocol::CustomStateModTimeKey, record._modtime}}}};
     };
 
     if (hasFileTags(customStateRequestInfo.folderAlias, record.path())
@@ -162,7 +164,7 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
     }));
 
     auto *const lsColJob = new LsColJob(folder->accountState()->account(), QDir::cleanPath(folder->remotePath() + lsColJobPath));
-    lsColJob->setProperties({QByteArrayLiteral("http://owncloud.org/ns:share-types"), QByteArrayLiteral("http://owncloud.org/ns:permissions"), QByteArrayLiteral("http://nextcloud.org/ns:is-mount-root"), QByteArrayLiteral("http://nextcloud.org/ns:system-tags")});
+    lsColJob->setProperties({QByteArrayLiteral("http://owncloud.org/ns:share-types"), QByteArrayLiteral("http://owncloud.org/ns:permissions"), QByteArrayLiteral("http://nextcloud.org/ns:is-mount-root"), QByteArrayLiteral("http://nextcloud.org/ns:system-tags"), QByteArrayLiteral("http://nextcloud.org/ns:upload_time")});
 
     const auto folderAlias = customStateRequestInfo.folderAlias;
 
@@ -186,6 +188,7 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
         }
 
         setFileTags(folderAlias, record.path(), VfsShellExtensions::tagsFromSystemTagsProperty(properties.value(QStringLiteral("system-tags"))));
+        setFileUploadTime(folderAlias, record.path(), properties.value(QStringLiteral("upload_time")).toLongLong());
 
         const auto isIncomingShare = properties.contains(QStringLiteral("permissions")) && RemotePermissions::fromServerString(properties.value(QStringLiteral("permissions"))).hasPermission(OCC::RemotePermissions::IsShared);
 
@@ -222,6 +225,16 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
 void ShellExtensionsServer::setFileTags(const QString &folderAlias, const QString &filePathRelative, const QStringList &tags)
 {
     _fileTags.insert(folderAlias + QLatin1Char('\n') + filePathRelative, tags);
+}
+
+void ShellExtensionsServer::setFileUploadTime(const QString &folderAlias, const QString &filePathRelative, qint64 uploadTime)
+{
+    _fileUploadTimes.insert(folderAlias + QLatin1Char('\n') + filePathRelative, uploadTime);
+}
+
+qint64 ShellExtensionsServer::fileUploadTime(const QString &folderAlias, const QString &filePathRelative) const
+{
+    return _fileUploadTimes.value(folderAlias + QLatin1Char('\n') + filePathRelative);
 }
 
 bool ShellExtensionsServer::hasFileTags(const QString &folderAlias, const QString &filePathRelative) const

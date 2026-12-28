@@ -820,7 +820,9 @@ bool createSyncRootRegistryKeys(const QString &providerName,
     const auto syncRootId = syncRootIdFor(providerName, windowsSid, accountDisplayName, folderAlias);
     const QString providerSyncRootIdRegistryKey = syncRootManagerRegKey + QStringLiteral("\\") + syncRootId;
     const QString providerSyncRootIdUserSyncRootsRegistryKey = providerSyncRootIdRegistryKey + QStringLiteral(R"(\UserSyncRoots\)");
-    const QString tagsCustomStateRegistryKey = providerSyncRootIdRegistryKey + QStringLiteral(R"(\CustomStates\%1)").arg(VfsShellExtensions::TagsItemPropertyId);
+    const auto columnRegistryKey = [&providerSyncRootIdRegistryKey](int propertyId) {
+        return providerSyncRootIdRegistryKey + QStringLiteral(R"(\CustomStates\%1)").arg(propertyId);
+    };
 
     struct RegistryKeyInfo {
         QString subKey;
@@ -844,8 +846,10 @@ bool createSyncRootRegistryKeys(const QString &providerName,
         {providerSyncRootIdRegistryKey, QStringLiteral("CustomStateHandler"), REG_SZ, CFAPI_SHELLEXT_CUSTOM_STATE_HANDLER_CLASS_ID_REG},
         {providerSyncRootIdRegistryKey, QStringLiteral("ThumbnailProvider"), REG_SZ, CFAPI_SHELLEXT_THUMBNAIL_HANDLER_CLASS_ID_REG},
         {providerSyncRootIdRegistryKey, QStringLiteral("NamespaceCLSID"), REG_SZ, QString(navigationPaneClsid)},
-        // makes Explorer offer the tags as a column of its own
-        {tagsCustomStateRegistryKey, QStringLiteral("DisplayName"), REG_SZ, QCoreApplication::translate("CfApiWrapper", "Nextcloud tags")}};
+        // makes Explorer offer these as columns of their own
+        {columnRegistryKey(VfsShellExtensions::TagsItemPropertyId), QStringLiteral("DisplayName"), REG_SZ, QStringLiteral("تگ فایل")},
+        {columnRegistryKey(VfsShellExtensions::ModifiedJalaliItemPropertyId), QStringLiteral("DisplayName"), REG_SZ, QStringLiteral("تاریخ ویرایش (شمسی)")},
+        {columnRegistryKey(VfsShellExtensions::UploadedJalaliItemPropertyId), QStringLiteral("DisplayName"), REG_SZ, QStringLiteral("تاریخ آپلود (شمسی)")}};
 
     for (const auto &registryKeyToSet : std::as_const(registryKeysToSet)) {
         if (!OCC::Utility::registrySetKeyValue(HKEY_LOCAL_MACHINE,
