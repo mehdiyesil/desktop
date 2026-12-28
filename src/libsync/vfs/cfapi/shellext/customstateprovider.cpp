@@ -6,6 +6,7 @@
 #include "customstateprovider.h"
 #include "common/shellextensionutils.h"
 #include "customstateprovideripc.h"
+#include "configvfscfapishellext.h"
 #include <Shlguid.h>
 
 extern long dllObjectsCount;
@@ -57,15 +58,15 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
     VfsShellExtensions::CustomStateFileDetails details;
     const auto states = customStateProviderIpc.fetchCustomStatesForFile(itemPathString, &details);
 
-    const auto appendItemProperty = [this, &properties](int stateValue, const QString &value) {
-        auto foundAvalability = _stateIconsAvailibility.constFind(stateValue);
+    const auto appendItemProperty = [this, &properties](int propertyId, int iconIndex, const QString &value) {
+        auto foundAvalability = _stateIconsAvailibility.constFind(iconIndex);
         if (foundAvalability == std::cend(_stateIconsAvailibility)) {
-            const auto hIcon = ExtractIcon(NULL, _dllFilePath.toStdWString().c_str(), stateValue);
-            _stateIconsAvailibility[stateValue] = hIcon != NULL;
+            const auto hIcon = ExtractIcon(NULL, _dllFilePath.toStdWString().c_str(), iconIndex);
+            _stateIconsAvailibility[iconIndex] = hIcon != NULL;
             if (hIcon) {
                 DestroyIcon(hIcon);
             }
-            foundAvalability = _stateIconsAvailibility.constFind(stateValue);
+            foundAvalability = _stateIconsAvailibility.constFind(iconIndex);
         }
 
         if (!foundAvalability.value()) {
@@ -73,24 +74,23 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
         }
 
         winrt::Windows::Storage::Provider::StorageProviderItemProperty itemProperty;
-        itemProperty.Id(stateValue);
+        itemProperty.Id(propertyId);
         itemProperty.Value(value.toStdWString());
-        itemProperty.IconResource(QString(_dllFilePath + QStringLiteral(",%1").arg(QString::number(stateValue))).toStdWString());
+        itemProperty.IconResource(QString(_dllFilePath + QStringLiteral(",%1").arg(QString::number(iconIndex))).toStdWString());
         properties.push_back(std::move(itemProperty));
     };
 
-    const auto appendColumnProperty = [&properties](int propertyId, const QString &value) {
-        winrt::Windows::Storage::Provider::StorageProviderItemProperty itemProperty;
-        itemProperty.Id(propertyId);
-        itemProperty.Value(value.toStdWString());
-        properties.push_back(std::move(itemProperty));
+    // Explorer crashes on properties without an icon, so the columns use a transparent one
+    const auto blankIconIndex = QString(CUSTOM_STATE_ICON_BLANK_INDEX).toInt() - QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt();
+    const auto appendColumnProperty = [&appendItemProperty, blankIconIndex](int propertyId, const QString &value) {
+        appendItemProperty(propertyId, blankIconIndex, value);
     };
 
     for (const auto &state : states) {
         const auto stateValue = state.canConvert<int>() ? state.toInt() : -1;
 
         if (stateValue >= 0) {
-            appendItemProperty(stateValue, QStringLiteral("Value%1").arg(stateValue));
+            appendItemProperty(stateValue, stateValue, QStringLiteral("Value%1").arg(stateValue));
         }
     }
 
