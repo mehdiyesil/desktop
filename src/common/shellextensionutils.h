@@ -44,6 +44,8 @@ namespace Protocol {
     static constexpr auto CustomStateTagsKey = "tags";
     static constexpr auto CustomStateUploadTimeKey = "uploadTime";
     static constexpr auto CustomStateModTimeKey = "modTime";
+    static constexpr auto CustomStateLockOwnerKey = "lockOwner";
+    static constexpr auto CustomStateLockTimeKey = "lockTime";
     static constexpr auto FilePathKey = "filePath";
     static constexpr auto ThumbnailProviderRequestKey = "thumbnailProviderRequest";
     static constexpr auto ThumbnailProviderRequestFileSizeKey = "fileSize";

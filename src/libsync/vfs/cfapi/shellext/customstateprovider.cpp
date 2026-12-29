@@ -80,6 +80,7 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
         properties.push_back(std::move(itemProperty));
     };
 
+    const auto lockedStateValue = QString(CUSTOM_STATE_ICON_LOCKED_INDEX).toInt() - QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt();
     // Explorer crashes on properties without an icon: the tags use a tag icon, the dates a white dot
     const auto iconOffset = QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt();
     const auto dotIconIndex = QString(CUSTOM_STATE_ICON_BLANK_INDEX).toInt() - iconOffset;
@@ -89,7 +90,14 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
         const auto stateValue = state.canConvert<int>() ? state.toInt() : -1;
 
         if (stateValue >= 0) {
-            appendItemProperty(stateValue, stateValue, QStringLiteral("Value%1").arg(stateValue));
+            auto value = QStringLiteral("Value%1").arg(stateValue);
+            if (stateValue == lockedStateValue && !details.lockOwner.isEmpty()) {
+                value = QStringLiteral("قفل شده توسط %1").arg(details.lockOwner);
+                if (details.lockTime > 0) {
+                    value += QStringLiteral(" - %1").arg(VfsShellExtensions::jalaliDateTimeText(QDateTime::fromSecsSinceEpoch(details.lockTime)));
+                }
+            }
+            appendItemProperty(stateValue, stateValue, value);
         }
     }
 

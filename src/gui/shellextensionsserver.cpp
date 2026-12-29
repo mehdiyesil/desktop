@@ -113,7 +113,9 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
             QVariantMap{{VfsShellExtensions::Protocol::CustomStateStatesKey, states},
                         {VfsShellExtensions::Protocol::CustomStateTagsKey, fileTags(folderAlias, record.path())},
                         {VfsShellExtensions::Protocol::CustomStateUploadTimeKey, fileUploadTime(folderAlias, record.path())},
-                        {VfsShellExtensions::Protocol::CustomStateModTimeKey, record._modtime}}}};
+                        {VfsShellExtensions::Protocol::CustomStateModTimeKey, record._modtime},
+                        {VfsShellExtensions::Protocol::CustomStateLockOwnerKey, record._lockstate._locked ? record._lockstate._lockOwnerDisplayName : QString()},
+                        {VfsShellExtensions::Protocol::CustomStateLockTimeKey, record._lockstate._locked ? record._lockstate._lockTime : 0}}}};
     };
 
     if (hasFileTags(customStateRequestInfo.folderAlias, record.path())

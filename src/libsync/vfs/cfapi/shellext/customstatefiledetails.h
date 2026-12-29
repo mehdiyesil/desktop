@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <QString>
 #include <QStringList>
 
 namespace VfsShellExtensions {
@@ -17,6 +18,8 @@ struct CustomStateFileDetails {
     QStringList tags;
     qint64 uploadTime = 0;
     qint64 modTime = 0;
+    QString lockOwner;
+    qint64 lockTime = 0;
 };
 
 }

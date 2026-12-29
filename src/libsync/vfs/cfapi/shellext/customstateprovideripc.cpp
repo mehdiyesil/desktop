@@ -66,6 +66,8 @@ QVariantList CustomStateProviderIpc::fetchCustomStatesForFile(const QString &fil
         details->tags = customStateData.value(VfsShellExtensions::Protocol::CustomStateTagsKey).toStringList();
         details->uploadTime = customStateData.value(VfsShellExtensions::Protocol::CustomStateUploadTimeKey).toLongLong();
         details->modTime = customStateData.value(VfsShellExtensions::Protocol::CustomStateModTimeKey).toLongLong();
+        details->lockOwner = customStateData.value(VfsShellExtensions::Protocol::CustomStateLockOwnerKey).toString();
+        details->lockTime = customStateData.value(VfsShellExtensions::Protocol::CustomStateLockTimeKey).toLongLong();
     }
     disconnectSocketFromServer();
 
