@@ -80,11 +80,10 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
         properties.push_back(std::move(itemProperty));
     };
 
-    // Explorer crashes on properties without an icon, so the columns use a transparent one
-    const auto blankIconIndex = QString(CUSTOM_STATE_ICON_BLANK_INDEX).toInt() - QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt();
-    const auto appendColumnProperty = [&appendItemProperty, blankIconIndex](int propertyId, const QString &value) {
-        appendItemProperty(propertyId, blankIconIndex, value);
-    };
+    // Explorer crashes on properties without an icon: the tags use a tag icon, the dates a white dot
+    const auto iconOffset = QString(CUSTOM_STATE_ICON_INDEX_OFFSET).toInt();
+    const auto dotIconIndex = QString(CUSTOM_STATE_ICON_BLANK_INDEX).toInt() - iconOffset;
+    const auto tagsIconIndex = QString(CUSTOM_STATE_ICON_TAGS_INDEX).toInt() - iconOffset;
 
     for (const auto &state : states) {
         const auto stateValue = state.canConvert<int>() ? state.toInt() : -1;
@@ -95,15 +94,15 @@ CustomStateProvider::GetItemProperties(hstring const &itemPath)
     }
 
     if (!details.tags.isEmpty()) {
-        appendColumnProperty(VfsShellExtensions::TagsItemPropertyId, details.tags.join(QStringLiteral(" - ")));
+        appendItemProperty(VfsShellExtensions::TagsItemPropertyId, tagsIconIndex, details.tags.join(QStringLiteral(" - ")));
     }
 
     if (details.modTime > 0) {
-        appendColumnProperty(VfsShellExtensions::ModifiedJalaliItemPropertyId, VfsShellExtensions::jalaliDateTimeText(QDateTime::fromSecsSinceEpoch(details.modTime)));
+        appendItemProperty(VfsShellExtensions::ModifiedJalaliItemPropertyId, dotIconIndex, VfsShellExtensions::jalaliDateTimeText(QDateTime::fromSecsSinceEpoch(details.modTime)));
     }
 
     if (details.uploadTime > 0) {
-        appendColumnProperty(VfsShellExtensions::UploadedJalaliItemPropertyId, VfsShellExtensions::jalaliDateTimeText(QDateTime::fromSecsSinceEpoch(details.uploadTime)));
+        appendItemProperty(VfsShellExtensions::UploadedJalaliItemPropertyId, dotIconIndex, VfsShellExtensions::jalaliDateTimeText(QDateTime::fromSecsSinceEpoch(details.uploadTime)));
     }
 
     return winrt::single_threaded_vector(std::move(properties));

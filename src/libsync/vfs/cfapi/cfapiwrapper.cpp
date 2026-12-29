@@ -848,8 +848,8 @@ bool createSyncRootRegistryKeys(const QString &providerName,
         {providerSyncRootIdRegistryKey, QStringLiteral("NamespaceCLSID"), REG_SZ, QString(navigationPaneClsid)},
         // makes Explorer offer these as columns of their own
         {columnRegistryKey(VfsShellExtensions::TagsItemPropertyId), QStringLiteral("DisplayName"), REG_SZ, QStringLiteral("تگ فایل")},
-        {columnRegistryKey(VfsShellExtensions::ModifiedJalaliItemPropertyId), QStringLiteral("DisplayName"), REG_SZ, QStringLiteral("تاریخ ویرایش (شمسی)")},
-        {columnRegistryKey(VfsShellExtensions::UploadedJalaliItemPropertyId), QStringLiteral("DisplayName"), REG_SZ, QStringLiteral("تاریخ آپلود (شمسی)")}};
+        {columnRegistryKey(VfsShellExtensions::ModifiedJalaliItemPropertyId), QStringLiteral("DisplayName"), REG_SZ, QStringLiteral("تاریخ ویرایش")},
+        {columnRegistryKey(VfsShellExtensions::UploadedJalaliItemPropertyId), QStringLiteral("DisplayName"), REG_SZ, QStringLiteral("تاریخ آپلود")}};
 
     for (const auto &registryKeyToSet : std::as_const(registryKeysToSet)) {
         if (!OCC::Utility::registrySetKeyValue(HKEY_LOCAL_MACHINE,
