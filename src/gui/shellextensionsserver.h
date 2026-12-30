@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "accountfwd.h"
+
 #include <QHash>
 #include <QObject>
 #include <QLocalServer>
@@ -61,6 +63,10 @@ private:
     [[nodiscard]] bool hasFileTags(const QString &folderAlias, const QString &filePathRelative) const;
     [[nodiscard]] QStringList fileTags(const QString &folderAlias, const QString &filePathRelative) const;
 
+    // Folders have no upload time on the server itself. The optional "grouptags" server app can tell it,
+    // taken once from the files inside a folder; without that app the folder keeps an empty upload time.
+    void fetchFolderUploadTimes(const AccountPtr &account, const QString &folderAlias, const QHash<qint64, QString> &folders);
+
     void parseCustomStateRequest(QLocalSocket *socket, const QVariantMap &message);
     void parseThumbnailRequest(QLocalSocket *socket, const QVariantMap &message);
 
@@ -75,5 +81,6 @@ private:
     QHash<QString, QStringList> _fileTags;
     QHash<QString, qint64> _fileUploadTimes;
     qint64 _isSharedInvalidationInterval = 0;
+    qint64 _folderUploadTimesRetryAfterMs = 0;
 };
 } // namespace OCC
