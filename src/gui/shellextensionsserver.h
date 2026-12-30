@@ -63,9 +63,12 @@ private:
     [[nodiscard]] bool hasFileTags(const QString &folderAlias, const QString &filePathRelative) const;
     [[nodiscard]] QStringList fileTags(const QString &folderAlias, const QString &filePathRelative) const;
 
-    // Folders have no upload time on the server itself. The optional "grouptags" server app can tell it,
-    // taken once from the files inside a folder; without that app the folder keeps an empty upload time.
+    // Folders have no upload time on the server itself: it is taken once from the oldest file directly inside
+    // the folder and then kept (saved in the client settings, so it stays the same after a restart).
     void fetchFolderUploadTimes(const AccountPtr &account, const QString &folderAlias, const QHash<qint64, QString> &folders);
+
+    [[nodiscard]] qint64 storedFolderUploadTime(const QString &folderAlias, qint64 folderId) const;
+    void storeFolderUploadTime(const QString &folderAlias, qint64 folderId, qint64 uploadTime);
 
     void parseCustomStateRequest(QLocalSocket *socket, const QVariantMap &message);
     void parseThumbnailRequest(QLocalSocket *socket, const QVariantMap &message);
@@ -81,6 +84,6 @@ private:
     QHash<QString, QStringList> _fileTags;
     QHash<QString, qint64> _fileUploadTimes;
     qint64 _isSharedInvalidationInterval = 0;
-    qint64 _folderUploadTimesRetryAfterMs = 0;
+    QHash<QString, qint64> _folderUploadTimesLastAsked;
 };
 } // namespace OCC
