@@ -12,12 +12,9 @@
 #include "folderman.h"
 #include "common/utility.h"
 #include <QDir>
-#include <QSharedPointer>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QLocalSocket>
 
 namespace {
@@ -173,10 +170,8 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
     lsColJob->setProperties({QByteArrayLiteral("http://owncloud.org/ns:share-types"), QByteArrayLiteral("http://owncloud.org/ns:permissions"), QByteArrayLiteral("http://nextcloud.org/ns:is-mount-root"), QByteArrayLiteral("http://nextcloud.org/ns:system-tags"), QByteArrayLiteral("http://nextcloud.org/ns:upload_time"), QByteArrayLiteral("http://owncloud.org/ns:fileid")});
 
     const auto folderAlias = customStateRequestInfo.folderAlias;
-    // folders of this listing that still need an upload time: file id -> path relative to the sync folder
-    const auto foldersWithoutUploadTime = QSharedPointer<QHash<qint64, QString>>::create();
 
-    QObject::connect(lsColJob, &LsColJob::directoryListingIterated, this, [this, folderAlias, lsColJobPath, foldersWithoutUploadTime](const QString &name, const QMap<QString, QString> &properties) {
+    QObject::connect(lsColJob, &LsColJob::directoryListingIterated, this, [this, folderAlias, lsColJobPath](const QString &name, const QMap<QString, QString> &properties) {
         const auto folder = FolderMan::instance()->folder(folderAlias);
 
         if (!folder) {
@@ -196,13 +191,11 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
         }
 
         setFileTags(folderAlias, record.path(), VfsShellExtensions::tagsFromSystemTagsProperty(properties.value(QStringLiteral("system-tags"))));
-        setFileUploadTime(folderAlias, record.path(), properties.value(QStringLiteral("upload_time")).toLongLong());
-        if (record.isDirectory() && fileUploadTime(folderAlias, record.path()) <= 0) {
-            const auto folderId = properties.value(QStringLiteral("fileid")).toLongLong();
-            if (folderId > 0) {
-                foldersWithoutUploadTime->insert(folderId, record.path());
-            }
+        auto uploadTime = properties.value(QStringLiteral("upload_time")).toLongLong();
+        if (uploadTime <= 0 && record.isDirectory()) {
+            uploadTime = folderUploadTime(folderAlias, properties.value(QStringLiteral("fileid")).toLongLong(), record._modtime);
         }
+        setFileUploadTime(folderAlias, record.path(), uploadTime);
 
         const auto isIncomingShare = properties.contains(QStringLiteral("permissions")) && RemotePermissions::fromServerString(properties.value(QStringLiteral("permissions"))).hasPermission(OCC::RemotePermissions::IsShared);
 
@@ -227,13 +220,8 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
         Q_EMIT directoryListingIterationFinished(folderAlias);
     });
 
-    QObject::connect(lsColJob, &LsColJob::finishedWithoutError, this, [this, folderAlias, lsColJobPath, foldersWithoutUploadTime]() {
+    QObject::connect(lsColJob, &LsColJob::finishedWithoutError, this, [this, folderAlias, lsColJobPath]() {
         _runningLsColJobsForPaths.removeOne(lsColJobPath);
-        const auto folder = FolderMan::instance()->folder(folderAlias);
-        if (folder && !foldersWithoutUploadTime->isEmpty() && QDateTime::currentMSecsSinceEpoch() >= _folderUploadTimesRetryAfterMs) {
-            fetchFolderUploadTimes(folder->accountState()->account(), folderAlias, *foldersWithoutUploadTime);
-            return;
-        }
         Q_EMIT directoryListingIterationFinished(folderAlias);
     });
 
@@ -241,39 +229,19 @@ void ShellExtensionsServer::processCustomStateRequest(QLocalSocket *socket, cons
     lsColJob->start();
 }
 
-void ShellExtensionsServer::fetchFolderUploadTimes(const AccountPtr &account, const QString &folderAlias, const QHash<qint64, QString> &folders)
+qint64 ShellExtensionsServer::folderUploadTime(const QString &folderAlias, qint64 folderId, qint64 modTime) const
 {
-    QJsonArray ids;
-    for (auto it = folders.cbegin(); it != folders.cend(); ++it) {
-        ids.push_back(it.key());
+    if (folderId <= 0 || modTime <= 0) {
+        return 0;
     }
-
-    QNetworkRequest request;
-    request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
-    request.setRawHeader(QByteArrayLiteral("Accept"), QByteArrayLiteral("application/json"));
-    request.setRawHeader(QByteArrayLiteral("OCS-APIREQUEST"), QByteArrayLiteral("true"));
-    const auto url = Utility::concatUrlPath(account->url(), QStringLiteral("index.php/apps/grouptags/api/folder-uploads"));
-    const auto body = QJsonDocument(QJsonObject{{QStringLiteral("ids"), ids}}).toJson(QJsonDocument::Compact);
-
-    const auto reply = account->sendRawRequest(QByteArrayLiteral("POST"), url, request, body);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, folderAlias, folders] {
-        reply->deleteLater();
-        if (reply->error() == QNetworkReply::NoError) {
-            const auto times = QJsonDocument::fromJson(reply->readAll()).object();
-            for (auto it = times.constBegin(); it != times.constEnd(); ++it) {
-                const auto path = folders.value(it.key().toLongLong());
-                const auto uploadTime = static_cast<qint64>(it.value().toDouble());
-                if (!path.isEmpty() && uploadTime > 0) {
-                    setFileUploadTime(folderAlias, path, uploadTime);
-                }
-            }
-        } else {
-            // most likely the server does not have the grouptags app: do not ask again for a while
-            qCInfo(lcShellExtServer) << "Folder upload times not available:" << reply->errorString();
-            _folderUploadTimesRetryAfterMs = QDateTime::currentMSecsSinceEpoch() + 5 * 60 * 1000;
-        }
-        Q_EMIT directoryListingIterationFinished(folderAlias);
-    });
+    const auto settings = Utility::settingsWithGroup(QStringLiteral("FolderUploadTimes"));
+    const auto key = QStringLiteral("%1/%2").arg(QString::fromLatin1(QUrl::toPercentEncoding(folderAlias)), QString::number(folderId));
+    const auto stored = settings->value(key).toLongLong();
+    if (stored > 0) {
+        return stored;
+    }
+    settings->setValue(key, modTime);
+    return modTime;
 }
 
 void ShellExtensionsServer::setFileTags(const QString &folderAlias, const QString &filePathRelative, const QStringList &tags)
