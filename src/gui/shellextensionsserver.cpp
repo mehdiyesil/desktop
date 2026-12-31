@@ -12,10 +12,12 @@
 #include "folderman.h"
 #include "common/utility.h"
 #include <QDir>
+#include <QSettings>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalSocket>
+#include <QUrl>
 
 namespace {
 constexpr auto isSharedInvalidationInterval = 2 * 60 * 1000; // 2 minutes, so we don't make fetch sharees requests too often
