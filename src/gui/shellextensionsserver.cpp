@@ -10,7 +10,7 @@
 #include <libsync/vfs/cfapi/shellext/configvfscfapishellext.h>
 #include "folder.h"
 #include "folderman.h"
-#include "common/utility.h"
+#include "configfile.h"
 #include <QDir>
 #include <QSettings>
 #include <QJsonArray>
@@ -236,7 +236,7 @@ qint64 ShellExtensionsServer::folderUploadTime(const QString &folderAlias, qint6
     if (folderId <= 0 || modTime <= 0) {
         return 0;
     }
-    const auto settings = Utility::settingsWithGroup(QStringLiteral("FolderUploadTimes"));
+    const auto settings = ConfigFile::settingsWithGroup(QStringLiteral("FolderUploadTimes"));
     const auto key = QStringLiteral("%1/%2").arg(QString::fromLatin1(QUrl::toPercentEncoding(folderAlias)), QString::number(folderId));
     const auto stored = settings->value(key).toLongLong();
     if (stored > 0) {
